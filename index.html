@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lucky Dog Wheel</title>
+    
+    <script src='//libtl.com/sdk.js' data-zone='10125812' data-sdk='show_10125812'></script>
+
+    <style>
+        :root {
+            --primary-color: #ff9900; /* Vibrant Orange */
+            --secondary-color: #ff6666; /* Fun Red */
+            --background-color: #f7f7f7;
+            --wheel-size: 300px;
+        }
+
+        /* Mobile-first এবং T-Mini App অপটিমাইজেশন */
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--background-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* Header ও পয়েন্টস */
+        header h1 {
+            color: var(--secondary-color);
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+
+        header p {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+        }
+
+        /* চাকার এলাকা */
+        .wheel-area {
+            position: relative;
+            display: inline-block;
+            margin: 20px 0;
+        }
+
+        .wheel {
+            width: var(--wheel-size);
+            height: var(--wheel-size);
+            border-radius: 50%;
+            border: 10px solid var(--primary-color);
+            position: relative;
+            overflow: hidden;
+            transition: transform 4s cubic-bezier(0.25, 0.1, 0.25, 1); /* স্পিনের জন্য অ্যানিমেশন */
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .wheel-segment {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            transform-origin: 100% 100%;
+        }
+
+        .segment-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: rotate(calc(90deg + var(--rotation-offset))) translate(20px) rotate(-90deg);
+            font-weight: bold;
+            color: white;
+            font-size: 1.1em;
+        }
+
+        /* Dog Paw (কুকুরের থাবা) আইকন - CSS দিয়ে তৈরি */
+        .wheel-center-image {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30%;
+            height: 30%;
+            background-color: white;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+        
+        .dog-paw {
+            width: 40px;
+            height: 40px;
+            background-color: var(--secondary-color);
+            border-radius: 50%;
+            position: relative;
+            transform: rotate(-45deg); /* একটু ঘোরানো */
+        }
+        
+        .dog-paw::before, .dog-paw::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: var(--secondary-color);
+            border-radius: 50%;
+        }
+        
+        .dog-paw::before {
+            top: -10px;
+            left: 5px;
+        }
+        
+        .dog-paw::after {
+            top: 5px;
+            left: -10px;
+        }
+        
+        /* Pointer */
+        .pointer {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translate(-50%, -10px);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-bottom: 30px solid var(--secondary-color);
+            z-index: 20;
+        }
+
+        /* Spin Button */
+        .spin-btn {
+            padding: 15px 30px;
+            margin-top: 20px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px var(--secondary-color);
+            transition: all 0.1s;
+            user-select: none;
+        }
+
+        .spin-btn:active {
+            box-shadow: 0 2px var(--secondary-color);
+            transform: translateY(3px);
+        }
+
+        .spin-btn:disabled {
+            background-color: #ccc;
+            box-shadow: 0 5px #aaa;
+            cursor: not-allowed;
+        }
+
+        /* Message Area */
+        .message {
+            margin-top: 15px;
+            font-size: 1.1em;
+            color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Spin the Lucky Dog Wheel!</h1>
+            <p>Your Points: <span id="current-points">0</span></p>
+        </header>
+        
+        <div class="wheel-area">
+            <div class="pointer"></div>
+            <div class="wheel" id="wheel">
+                <div class="wheel-center-image">
+                    <div class="dog-paw"></div>
+                </div>
+            </div>
+            <button id="spin-button" class="spin-btn">Tap to Spin</button>
+        </div>
+
+        <p id="feedback-message" class="message"></p>
+    </div>
+
+    <script>
+        // --- কনফিগারেশন ---
+        const SEGMENTS = [
+            { text: '100', value: 100, color: '#FFD700' }, // Gold
+            { text: '25', value: 25, color: '#4CAF50' },   // Green
+            { text: '50', value: 50, color: '#FF6347' },   // Tomato Red
+            { text: '200', value: 200, color: '#8A2BE2' }, // Blue Violet
+            { text: '5', value: 5, color: '#20B2AA' },     // Light Sea Green
+            { text: '75', value: 75, color: '#FF4500' },   // Orange Red
+            { text: '10', value: 10, color: '#00BFFF' },   // Deep Sky Blue
+            { text: '300', value: 300, color: '#FF1493' }  // Deep Pink
+        ];
+        const NUM_SEGMENTS = SEGMENTS.length;
+        const DEGREES_PER_SEGMENT = 360 / NUM_SEGMENTS;
+
+        // --- DOM এলিমেন্টস ---
+        const wheelElement = document.getElementById('wheel');
+        const spinButton = document.getElementById('spin-button');
+        const currentPointsElement = document.getElementById('current-points');
+        const feedbackMessage = document.getElementById('feedback-message');
+
+        // --- স্টেট ভেরিয়েবল ---
+        let currentPoints = parseInt(localStorage.getItem('luckyDogPoints')) || 0;
+        let isSpinning = false;
+
+        // --- ফাংশন ---
+
+        function updatePoints(pointsWon) {
+            currentPoints += pointsWon;
+            currentPointsElement.textContent = currentPoints;
+            localStorage.setItem('luckyDogPoints', currentPoints);
+        }
+
+        function drawWheel() {
+            // Dog image কে অক্ষত রেখে সেগমেন্ট তৈরি
+            const dogImageHTML = wheelElement.querySelector('.wheel-center-image').outerHTML;
+            wheelElement.innerHTML = ''; 
+            
+            SEGMENTS.forEach((segment, index) => {
+                const rotation = index * DEGREES_PER_SEGMENT;
+                
+                const segmentDiv = document.createElement('div');
+                segmentDiv.classList.add('wheel-segment');
+                segmentDiv.style.backgroundColor = segment.color;
+                segmentDiv.style.transform = `rotate(${rotation}deg) skewY(${90 - DEGREES_PER_SEGMENT}deg)`;
+
+                const contentDiv = document.createElement('div');
+                contentDiv.classList.add('segment-content');
+                contentDiv.style.setProperty('--rotation-offset', `${DEGREES_PER_SEGMENT / 2}deg`); 
+                contentDiv.textContent = segment.text;
+
+                segmentDiv.appendChild(contentDiv);
+                wheelElement.appendChild(segmentDiv);
+            });
+            
+            // Dog image পুনরায় যোগ করা
+            wheelElement.insertAdjacentHTML('beforeend', dogImageHTML);
+        }
+
+        function getWinningSegment(finalRotation) {
+            const normalizedRotation = finalRotation % 360;
+            // পয়েন্টার এর সাথে মিলিয়ে সেগমেন্ট নির্ধারণ
+            const pointerAngle = (360 - normalizedRotation + DEGREES_PER_SEGMENT / 2) % 360; 
+            const winningIndex = Math.floor(pointerAngle / DEGREES_PER_SEGMENT);
+            const actualWinningIndex = (NUM_SEGMENTS - 1) - winningIndex;
+            const finalIndex = Math.max(0, Math.min(NUM_SEGMENTS - 1, actualWinningIndex));
+
+            return SEGMENTS[finalIndex];
+        }
+
+        /**
+         * মেইন ফাংশন: প্রথমে বিজ্ঞাপন দেখাবে, তারপর চাকা ঘোরাবে।
+         */
+        function startSpin() {
+            if (isSpinning) return;
+
+            isSpinning = true;
+            spinButton.disabled = true;
+            feedbackMessage.textContent = 'Ad is loading... Please wait.';
+
+            // --- বিজ্ঞাপনের লজিক ---
+            // Monetag SDK সরাসরি কোনো JS callback দেয় না। 
+            // তাই এখানে ৩ সেকেন্ডের একটি 'setTimeout' ব্যবহার করে বিজ্ঞাপন দেখার সময় অনুকরণ (simulate) করা হচ্ছে।
+            
+            // **গুরুত্বপূর্ণ: প্রোডাকশনে, আপনাকে অবশ্যই SDK এর কলব্যাক পদ্ধতি ব্যবহার করতে হবে।**
+            
+            setTimeout(() => {
+                handleAdFinished();
+            }, 3000); // ৩ সেকেন্ড অপেক্ষা
+        }
+
+        /**
+         * বিজ্ঞাপন শেষ হওয়ার পর চাকা ঘোরানোর কাজ শুরু।
+         */
+        function handleAdFinished() {
+            feedbackMessage.textContent = 'Spinning... Good luck!';
+            
+            // ১. একটি র্যান্ডম, উত্তেজনাকর রোটেশন ক্যালকুলেট করা
+            const minSpins = 5;
+            const maxSpins = 10;
+            const extraDegrees = Math.floor(Math.random() * 360); 
+            const totalRotation = (Math.floor(Math.random() * (maxSpins - minSpins + 1)) + minSpins) * 360 + extraDegrees;
+
+            // ২. চাকায় রোটেশন প্রয়োগ করা
+            wheelElement.style.transform = `rotate(${totalRotation}deg)`;
+
+            // ৩. CSS transition শেষ হওয়ার জন্য অপেক্ষা করা
+            wheelElement.addEventListener('transitionend', function transitionEndHandler() {
+                this.removeEventListener('transitionend', transitionEndHandler);
+                
+                // ৪. ফলাফল নির্ধারণ
+                const result = getWinningSegment(totalRotation);
+
+                // ৫. পয়েন্টস আপডেট করা
+                updatePoints(result.value);
+
+                // ৬. ফিডব্যাক প্রদর্শন
+                feedbackMessage.textContent = `🎉 You won ${result.value} points!`;
+
+                // ৭. পরবর্তী স্পিনের জন্য রিসেট
+                setTimeout(() => {
+                    isSpinning = false;
+                    spinButton.disabled = false;
+                    
+                    // অ্যানিমেশন ছাড়া রোটেশন রিসেট করা
+                    wheelElement.style.transition = 'none';
+                    wheelElement.style.transform = `rotate(${totalRotation % 360}deg)`; 
+                    
+                    setTimeout(() => { 
+                        wheelElement.style.transition = 'transform 4s cubic-bezier(0.25, 0.1, 0.25, 1)';
+                    }, 50);
+                }, 500); 
+            });
+        }
+
+
+        // --- অ্যাপ শুরু ---
+
+        function init() {
+            drawWheel();
+            currentPointsElement.textContent = currentPoints; // প্রাথমিক পয়েন্ট প্রদর্শন
+            spinButton.addEventListener('click', startSpin);
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
